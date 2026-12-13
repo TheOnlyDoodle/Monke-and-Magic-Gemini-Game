@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Plush Monkey &amp; Puppy Buddies — Interactive Vector Toy</title>
+<style>
+  :root {
+    --bg-top: #f7efe4;
+    --bg-bottom: #ead9c3;
+    --card-bg: rgba(255, 250, 243, 0.88);
+    --card-border: rgba(110, 74, 48, 0.16);
+    --ink: #382418;
+    --muted: #755843;
+    --accent: #6b3f25;
+    --accent-hover: #532f1a;
+    --accent-soft: #f2e2ce;
+    --shadow: 0 18px 42px rgba(56, 36, 24, 0.14);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(circle at 50% 24%, #fffaf2 0%, var(--bg-top) 48%, var(--bg-bottom) 100%);
+  }
+
+  .app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 16px 20px;
+  }
+
+  .header {
+    z-index: 10;
+    text-align: center;
+    pointer-events: none;
+    max-width: 680px;
+  }
+
+  .title {
+    margin: 0;
+    font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .subtitle {
+    margin: 4px 0 0;
+    font-size: clamp(0.8rem, 1.5vw, 0.94rem);
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  #stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  #stage.dragging {
+    cursor: grabbing;
+  }
+
+  .controls-wrap {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: 820px;
+    padding: 10px 12px;
+    border-radius: 22px;
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--card-border);
+    box-shadow: var(--shadow);
+  }
+
+  button.ctrl-btn {
+    appearance: none;
+    border: 1px solid rgba(107, 63, 37, 0.18);
+    background: #ffffff;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 650;
+    padding: 8px 13px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.14s ease, background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    box-shadow: 0 2px 6px rgba(56, 36, 24, 0.06);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button.ctrl-btn:hover {
+    background: var(--accent-soft);
+    border-color: rgba(107, 63, 37, 0.35);
+    transform: translateY(-1px);
+  }
+
+  button.ctrl-btn:active {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  button.ctrl-btn.active {
+    background: var(--accent);
+    color: #fffaf3;
+    border-color: var(--accent);
+    box-shadow: 0 6px 14px rgba(107, 63, 37, 0.28);
+  }
+
+  .toast {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    z-index: 20;
+    background: rgba(56, 36, 24, 0.9);
+    color: #fffaf3;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <h1 class="title">Plush Monkey &amp; Puppy Buddies</h1>
+    <p class="subtitle">Drag their heads, ears, limbs, or tails · Move cursor for eye tracking · Tap for surprises</p>
+  </header>
+
+  <canvas id="stage"></canvas>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="controls-wrap" role="toolbar" aria-label="Plush toy actions">
+    <button class="ctrl-btn" id="btnWaveWag" type="button">👋 Wave &amp; Wag</button>
+    <button class="ctrl-btn" id="btnHop" type="button">🦘 Happy Hop</button>
+    <button class="ctrl-btn" id="btnHug" type="button">🤗 Buddy Hug</button>
+    <button class="ctrl-btn" id="btnTreats" type="button">🍌 Toss Treats</button>
+    <button class="ctrl-btn" id="btnRagdoll" type="button">🧸 Ragdoll Hold</button>
+    <button class="ctrl-btn" id="btnReset" type="button">↺ Reset Pose</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const toastEl = document.getElementById('toast');
+
+  const btnWaveWag = document.getElementById('btnWaveWag');
+  const btnHop = document.getElementById('btnHop');
+  const btnHug = document.getElementById('btnHug');
+  const btnTreats = document.getElementById('btnTreats');
+  const btnRagdoll = document.getElementById('btnRagdoll');
+  const btnReset = document.getElementById('btnReset');
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  let scale = 1;
+  let floorY = 0;
+
+  // Fur pattern caches
+  let monkeyFurPattern = null;
+  let dogFurPattern = null;
+  let whiteFurPattern = null;
+
+  // Pointer & interaction state
+  const pointer = {
+    x: viewW * 0.5,
+    y: viewH * 0.4,
+    prevX: viewW * 0.5,
+    prevY: viewH * 0.4,
+    vx: 0,
+    vy: 0,
+    active: false,
+    down: false
+  };
+
+  let dragTarget = null; // { owner: 'monkey' | 'dog', part: string, offsetX, offsetY, pressTime, startX, startY, moved }
+  let ragdollMode = false;
+  let hugTimer = 0;
+  let actionBoost = {
+    wave: 0,
+    wag: 0,
+    hopMonkey: 0,
+    hopDog: 0
+  };
+
+  // Floating treats & hearts/stars particles
+  const treats = [];
+  const sparkles = [];
+
+  // Helper spring factory
+  function makeSpring(value, stiffness = 130, damping = 14) {
+    return {
+      val: value,
+      target: value,
+      vel: 0,
+      k: stiffness,
+      d: damping
+    };
+  }
+
+  function stepSpring(s, dt, extraForce = 0) {
+    const force = (s.target - s.val) * s.k - s.vel * s.d + extraForce;
+    s.vel += force * dt;
+    s.val += s.vel * dt;
+  }
+
+  // Monkey state (in logical unscaled character space centered around x=0, ground at y=0)
+  const monkey = {
+    baseX: -145,
+    x: makeSpring(-145, 110, 13),
+    yOffset: makeSpring(0, 145, 12),
+    vy: 0,
+    bodyTilt: makeSpring(0, 120, 12),
+    headTilt: makeSpring(0, 140, 12),
+    headBob: makeSpring(0, 150, 13),
+    lArmAngle: makeSpring(0.32, 120, 11),   // viewer's left arm
+    rArmAngle: makeSpring(-0.26, 120, 11),  // viewer's right arm
+    lLegAngle: makeSpring(0.24, 130, 12),
+    rLegAngle: makeSpring(-0.22, 130, 12),
+    tailAngle: makeSpring(0.03, 100, 9),
+    squash: makeSpring(1, 180, 14),
+    blinkTimer: 2.4,
+    blinkAmount: 0,
+    happyTimer: 0,
+    hitboxes: {}
+  };
+
+  // Dog state
+  const dog = {
+    baseX: 145,
+    x: makeSpring(145, 110, 13),
+    yOffset: makeSpring(0, 145, 12),
+    vy: 0,
+    bodyTilt: makeSpring(0, 120, 12),
+    headTilt: makeSpring(0, 140, 12),
+    headBob: makeSpring(0, 150, 13),
+    lEarAngle: makeSpring(0.18, 95, 8.5),   // viewer's left floppy ear
+    rEarAngle: makeSpring(-0.2, 95, 8.5),   // viewer's right floppy ear
+    bunnyEarSpread: makeSpring(0, 130, 10),
+    bowWiggle: makeSpring(0, 140, 9),
+    lArmAngle: makeSpring(0.22, 125, 12),
+    rArmAngle: makeSpring(-0.22, 125, 12),
+    lLegAngle: makeSpring(0.34, 135, 13),
+    rLegAngle: makeSpring(-0.34, 135, 13),
+    tailAngle: makeSpring(0, 180, 10),
+    squash: makeSpring(1, 180, 14),
+    blinkTimer: 3.1,
+    blinkAmount: 0,
+    happyTimer: 0,
+    hitboxes: {}
+  };
+
+  let toastTimeout = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      toastEl.classList.remove('show');
+    }, 1700);
+  }
+
+  // Create subtle woven/shaggy plush patterns on offscreen canvases
+  function createPlushPattern(baseColor, darkShade, lightShade, seedOffset = 0, dense = true) {
+    const pCanvas = document.createElement('canvas');
+    const size = 64;
+    pCanvas.width = size;
+    pCanvas.height = size;
+    const pCtx = pCanvas.getContext('2d');
+
+    pCtx.fillStyle = baseColor;
+    pCtx.fillRect(0, 0, size, size);
+
+    // Deterministic pseudo-random generator
+    let s = (seedOffset + 1337) * 9301 + 49297;
+    const rand = () => {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    };
+
+    const count = dense ? 240 : 120;
+    for (let i = 0; i < count; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const len = dense ? (3.5 + rand() * 5) : (2 + rand() * 3.5);
+      const ang = (rand() - 0.5) * Math.PI * 1.4;
+      const dx = Math.cos(ang) * len;
+      const dy = Math.sin(ang) * len;
+
+      pCtx.strokeStyle = rand() > 0.45 ? darkShade : lightShade;
+      pCtx.lineWidth = dense ? (1.1 + rand() * 1.1) : (0.8 + rand() * 0.7);
+      pCtx.lineCap = 'round';
+
+      // Wrap across edges for seamless tiling
+      for (const ox of [-size, 0, size]) {
+        for (const oy of [-size, 0, size]) {
+          pCtx.beginPath();
+          pCtx.moveTo(x + ox, y + oy);
+          pCtx.quadraticCurveTo(
+            x + ox + dx * 0.5 + (rand() - 0.5) * 2,
+            y + oy + dy * 0.5 + (rand() - 0.5) * 2,
+            x + ox + dx,
+            y + oy + dy
+          );
+          pCtx.stroke();
+        }
+      }
+    }
+
+    return ctx.createPattern(pCanvas, 'repeat');
+  }
+
+  function initPatterns() {
+    monkeyFurPattern = createPlushPattern('#4d2e1b', '#2b170c', '#6b432a', 11, true);
+    dogFurPattern = createPlushPattern('#b98449', '#8b5c2b', '#d4a266', 29, true);
+    whiteFurPattern = createPlushPattern('#e6dfd7', '#bfb5aa', '#f7f3ee', 47, true);
+  }
+
+  function resize() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Logical scene spans ~680 wide by ~540 tall around ground
+    const usableW = Math.max(320, viewW - 36);
+    const usableH = Math.max(340, viewH - 155);
+    scale = Math.min(usableW / 660, usableH / 520, 1.35);
+    scale = Math.max(0.55, scale);
+
+    floorY = Math.min(viewH - 108, viewH * 0.76);
+
+    const spread = Math.min(155, Math.max(105, usableW * 0.22));
+    monkey.baseX = -spread;
+    dog.baseX = spread;
+
+    if (!ragdollMode && hugTimer <= 0) {
+      monkey.x.target = monkey.baseX;
+      dog.x.target = dog.baseX;
+    }
+  }
+
+  // Convert screen point to logical character space centered at (viewW/2, floorY)
+  function toLogical(px, py) {
+    return {
+      x: (px - viewW * 0.5) / scale,
+      y: (py - floorY) / scale
+    };
+  }
+
+  // Draw shaggy fur tufts along a closed path
+  function drawFurTufts(points, furColor, darkColor, tuftSize = 5.5, step = 10) {
+    ctx.save();
+    for (let i = 0; i < points.length; i++) {
+      const p0 = points[i];
+      const p1 = points[(i + 1) % points.length];
+      const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const steps = Math.max(1, Math.floor(segLen / step));
+      const nx = -(p1.y - p0.y) / (segLen || 1);
+      const ny = (p1.x - p0.x) / (segLen || 1);
+
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps;
+        const bx = p0.x + (p1.x - p0.x) * t;
+        const by = p0.y + (p1.y - p0.y) * t;
+        const hash = Math.sin(bx * 19.7 + by * 31.3 + i * 7.1) * 43758.5453;
+        const r1 = hash - Math.floor(hash);
+        const hash2 = Math.sin(bx * 41.1 - by * 13.7 + s * 3.9) * 19283.123;
+        const r2 = hash2 - Math.floor(hash2);
+
+        const len = tuftSize * (0.55 + r1 * 0.85);
+        const spread = (r2 - 0.5) * 4.2;
+        const tx = bx + nx * len + (-ny) * spread;
+        const ty = by + ny * len + nx * spread;
+
+        ctx.strokeStyle = r1 > 0.35 ? furColor : darkColor;
+        ctx.lineWidth = 1.6 + r2 * 1.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx - nx * 1.5, by - ny * 1.5);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Eye look offset toward pointer
+  function computeEyeOffset(cx, cy, maxOffset = 3.2) {
+    const lp = toLogical(pointer.x, pointer.y);
+    const dx = lp.x - cx;
+    const dy = lp.y - cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const pull = Math.min(maxOffset, dist * 0.025);
+    return {
+      x: (dx / dist) * pull,
+      y: (dy / dist) * pull
+    };
+  }
+
+  function drawBackgroundProps() {
+    // Soft ground shadow
+    const mShadowW = Math.max(55, 86 * (1 - Math.abs(monkey.yOffset.val) / 260));
+    const dShadowW = Math.max(55, 82 * (1 - Math.abs(dog.yOffset.val) / 260));
+
+    ctx.save();
+    ctx.translate(viewW * 0.5, floorY);
+
+    // Subtle floor line
+    const floorGrad = ctx.createLinearGradient(-viewW * 0.45, 0, viewW * 0.45, 0);
+    floorGrad.addColorStop(0, 'rgba(115, 88, 67, 0)');
+    floorGrad.addColorStop(0.2, 'rgba(115, 88, 67, 0.16)');
+    floorGrad.addColorStop(0.5, 'rgba(115, 88, 67, 0.22)');
+    floorGrad.addColorStop(0.8, 'rgba(115, 88, 67, 0.16)');
+    floorGrad.addColorStop(1, 'rgba(115, 88, 67, 0)');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(-viewW * 0.45, 0, viewW * 0.9, 2.5);
+
+    ctx.scale(scale, scale);
+
+    // Monkey ground shadow
+    ctx.fillStyle = 'rgba(56, 36, 24, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(monkey.x.val, 4, mShadowW, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dog ground shadow
+    ctx.fillStyle = 'rgba(56, 36, 24, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(dog.x.val, 4, dShadowW, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawPlushMonkey(nowSec) {
+    const mx = monkey.x.val;
+    const my = monkey.yOffset.val;
+    const sq = monkey.squash.val;
+    const invSq = 1 / Math.sqrt(Math.max(0.65, sq));
+
+    ctx.save();
+    ctx.translate(viewW * 0.5, floorY);
+    ctx.scale(scale, scale);
+    ctx.translate(mx, my);
+    ctx.scale(invSq, sq);
+    ctx.rotate(monkey.bodyTilt.val);
+
+    // Hip & torso coordinates in monkey local space (ground = 0)
+    const hipY = -88;
+    const shoulderY = -196;
+    const neckY = -224;
+    const headCenterY = -278 + monkey.headBob.val;
+
+    // 1. Straight downward tail
+    ctx.save();
+    ctx.translate(0, hipY + 4);
+    ctx.rotate(monkey.tailAngle.val);
+    ctx.fillStyle = monkeyFurPattern || '#4a2b19';
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.quadraticCurveTo(-8, 34, -4, 62);
+    ctx.quadraticCurveTo(0, 68, 5, 62);
+    ctx.quadraticCurveTo(8, 34, 6, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2a160b';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Tail fur edge tufts
+    ctx.strokeStyle = '#3b2112';
+    ctx.lineWidth = 1.4;
+    for (let ty = 10; ty <= 54; ty += 11) {
+      ctx.beginPath();
+      ctx.moveTo(-5, ty);
+      ctx.lineTo(-9, ty + 3);
+      ctx.moveTo(5, ty);
+      ctx.lineTo(9, ty + 3);
+      ctx.stroke();
+    }
+    monkey.hitboxes.tail = { x: 0, y: hipY + 34, r: 22 };
+    ctx.restore();
+
+    // 2. Slightly bowed legs + cream shaded feet
+    const drawLeg = (side) => {
+      // side: -1 = viewer's left, +1 = viewer's right
+      const angle = side < 0 ? monkey.lLegAngle.val : monkey.rLegAngle.val;
+      const hx = side * 34;
+      const hy = hipY + 6;
+
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(angle);
+
+      // Shaggy dark brown leg
+      ctx.fillStyle = monkeyFurPattern || '#4a2b19';
+      ctx.beginPath();
+      ctx.moveTo(-16, -4);
+      ctx.quadraticCurveTo(side * 10, 36, -12, 72);
+      ctx.lineTo(14, 72);
+      ctx.quadraticCurveTo(side * 22 + 8, 36, 16, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#29150a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Foot pad (warm beige/cream with subtle wear shading)
+      const footGrad = ctx.createLinearGradient(-16, 66, 22, 92);
+      footGrad.addColorStop(0, '#f0dfc5');
+      footGrad.addColorStop(0.7, '#e2cba9');
+      footGrad.addColorStop(1, '#c8ad89');
+      ctx.fillStyle = footGrad;
+      ctx.beginPath();
+      ctx.ellipse(side * 4, 78, 18, 12, side * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8b6f52';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Subtle toe stitch lines
+      ctx.strokeStyle = '#9c7e5e';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(side * 10 - 3, 73);
+      ctx.lineTo(side * 13 - 2, 81);
+      ctx.moveTo(side * 15 - 2, 74);
+      ctx.lineTo(side * 18 - 1, 82);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Approximate world-ish/local hitbox center for leg
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const lx = hx - sinA * 48;
+      const ly = hy + cosA * 48;
+      monkey.hitboxes[side < 0 ? 'lLeg' : 'rLeg'] = { x: lx, y: ly, r: 28 };
+    };
+
+    drawLeg(-1);
+    drawLeg(1);
+
+    // 3. Narrower torso + thick neck + shaggy fur outline
+    const torsoPoly = [
+      { x: 0, y: neckY - 6 },
+      { x: 32, y: neckY + 4 },
+      { x: 46, y: shoulderY + 12 },
+      { x: 42, y: hipY - 4 },
+      { x: 0, y: hipY + 10 },
+      { x: -42, y: hipY - 4 },
+      { x: -46, y: shoulderY + 12 },
+      { x: -32, y: neckY + 4 }
+    ];
+
+    ctx.fillStyle = monkeyFurPattern || '#4a2b19';
+    ctx.beginPath();
+    ctx.moveTo(0, neckY - 8);
+    ctx.quadraticCurveTo(28, neckY - 4, 34, neckY + 14);
+    ctx.quadraticCurveTo(50, shoulderY + 16, 44, hipY - 2);
+    ctx.quadraticCurveTo(24, hipY + 12, 0, hipY + 12);
+    ctx.quadraticCurveTo(-24, hipY + 12, -44, hipY - 2);
+    ctx.quadraticCurveTo(-50, shoulderY + 16, -34, neckY + 14);
+    ctx.quadraticCurveTo(-28, neckY - 4, 0, neckY - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#29150a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    drawFurTufts(torsoPoly, '#5b3721', '#261309', 6, 13);
+    monkey.hitboxes.torso = { x: 0, y: (shoulderY + hipY) * 0.5, r: 44 };
+
+    // 4. Long dangly cylindrical arms + cream mitten hands
+    const drawArm = (side) => {
+      const angle = side < 0 ? monkey.lArmAngle.val : monkey.rArmAngle.val;
+      const sx = side * 42;
+      const sy = shoulderY + 10;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(angle);
+
+      // Long lanky arm
+      ctx.fillStyle = monkeyFurPattern || '#4a2b19';
+      ctx.beginPath();
+      ctx.moveTo(-13, -6);
+      ctx.lineTo(13, -6);
+      ctx.lineTo(11, 86);
+      ctx.lineTo(-11, 86);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#29150a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Fur tufts along arm
+      ctx.strokeStyle = '#381e10';
+      ctx.lineWidth = 1.4;
+      for (let ay = 10; ay <= 78; ay += 14) {
+        ctx.beginPath();
+        ctx.moveTo(-12, ay);
+        ctx.lineTo(-16, ay + 3);
+        ctx.moveTo(12, ay);
+        ctx.lineTo(16, ay + 3);
+        ctx.stroke();
+      }
+
+      // Cream mitten hand with thumb bump
+      const handGrad = ctx.createLinearGradient(-15, 84, 16, 114);
+      handGrad.addColorStop(0, '#f3e3ca');
+      handGrad.addColorStop(1, '#dec4a1');
+      ctx.fillStyle = handGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 99, 13.5, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8b6f52';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Thumb
+      ctx.beginPath();
+      ctx.ellipse(-side * 12, 95, 5.5, 8, -side * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const ax = sx - sinA * 56;
+      const ay = sy + cosA * 56;
+      monkey.hitboxes[side < 0 ? 'lArm' : 'rArm'] = { x: ax, y: ay, r: 28 };
+    };
+
+    drawArm(-1);
+    drawArm(1);
+
+    // 5. Head, ears, tousled espresso fur tufts, figure-eight cream face mask & expression
+    ctx.save();
+    ctx.translate(0, headCenterY);
+    ctx.rotate(monkey.headTilt.val);
+
+    // Round plush ears on sides of head
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 50, 4);
+      ctx.fillStyle = monkeyFurPattern || '#4a2b19';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 17, side * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#29150a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e7d2b4';
+      ctx.beginPath();
+      ctx.ellipse(side * 1.5, 1, 6.5, 10, side * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Main head base
+    ctx.fillStyle = monkeyFurPattern || '#4a2b19';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 52, 48, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#29150a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Tousled espresso fur tufts around crown & cheeks
+    const headPoly = [
+      { x: 0, y: -48 },
+      { x: 34, y: -36 },
+      { x: 52, y: -6 },
+      { x: 44, y: 28 },
+      { x: 16, y: 46 },
+      { x: -16, y: 46 },
+      { x: -44, y: 28 },
+      { x: -52, y: -6 },
+      { x: -34, y: -36 }
+    ];
+    drawFurTufts(headPoly, '#5e3922', '#241208', 7.5, 10);
+
+    // Figure-eight cream face mask (upper eye mask + lower muzzle bulb)
+    const faceGrad = ctx.createRadialGradient(0, -6, 6, 0, 4, 46);
+    faceGrad.addColorStop(0, '#f7e9d2');
+    faceGrad.addColorStop(0.75, '#ebd6b7');
+    faceGrad.addColorStop(1, '#d8be9a');
+
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath();
+    // Upper brow/eye oval
+    ctx.ellipse(0, -14, 34, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Lower muzzle/cheek oval
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 38, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft blend across waist of figure-eight
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 29, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle stitch outline on muzzle
+    ctx.strokeStyle = 'rgba(130, 98, 68, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 37.5, 22.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Close-set glossy bead eyes with pointer tracking
+    const eyeY = -14;
+    const eyeSpacing = 12.5;
+    for (const side of [-1, 1]) {
+      const ex = side * eyeSpacing;
+      const look = computeEyeOffset(mx + ex * Math.cos(monkey.bodyTilt.val + monkey.headTilt.val), my + headCenterY + eyeY, 2.8);
+
+      ctx.save();
+      ctx.translate(ex, eyeY);
+
+      if (monkey.blinkAmount > 0.72) {
+        ctx.strokeStyle = '#24150d';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-5.5, 0);
+        ctx.lineTo(5.5, 0);
+        ctx.stroke();
+      } else {
+        // Bead eye socket shadow
+        ctx.fillStyle = 'rgba(65, 42, 24, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0.8, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glossy dark bead
+        ctx.fillStyle = '#18100c';
+        ctx.beginPath();
+        ctx.arc(look.x, look.y, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Specular catchlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.arc(look.x - 2.1, look.y - 2.2, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.beginPath();
+        ctx.arc(look.x + 1.8, look.y + 1.6, 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Vertical stitched nostrils
+    ctx.strokeStyle = '#5c3c24';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-6.5, 2);
+    ctx.lineTo(-6.5, 8.5);
+    ctx.moveTo(6.5, 2);
+    ctx.lineTo(6.5, 8.5);
+    ctx.stroke();
+
+    // Wide wavy horizontal smirk line
+    const smileLift = monkey.happyTimer > 0 ? -3 : 0;
+    ctx.strokeStyle = '#5b3922';
+    ctx.lineWidth = 2.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-24, 17 + smileLift);
+    ctx.quadraticCurveTo(-11, 14 + smileLift, 0, 18.5 + smileLift);
+    ctx.quadraticCurveTo(12, 22 + smileLift, 25, 16 + smileLift);
+    ctx.stroke();
+
+    ctx.restore(); // end head
+    monkey.hitboxes.head = { x: 0, y: headCenterY, r: 52 };
+
+    ctx.restore(); // end monkey
+  }
+
+  function drawPlushDog(nowSec) {
+    const dx = dog.x.val;
+    const dy = dog.yOffset.val;
+    const sq = dog.squash.val;
+    const invSq = 1 / Math.sqrt(Math.max(0.65, sq));
+
+    ctx.save();
+    ctx.translate(viewW * 0.5, floorY);
+    ctx.scale(scale, scale);
+    ctx.translate(dx, dy);
+    ctx.scale(invSq, sq);
+    ctx.rotate(dog.bodyTilt.val);
+
+    const hipY = -72;
+    const shoulderY = -168;
+    const neckY = -194;
+    const headCenterY = -246 + dog.headBob.val;
+
+    // 1. Small wagging tail peeking behind
+    ctx.save();
+    ctx.translate(0, hipY - 4);
+    ctx.rotate(dog.tailAngle.val);
+    ctx.fillStyle = dogFurPattern || '#b98449';
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 9, 17, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6c441d';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    dog.hitboxes.tail = { x: 0, y: hipY - 18, r: 22 };
+    ctx.restore();
+
+    // 2. Sitting hind legs + oval brown suede foot pads
+    const drawHindLeg = (side) => {
+      // side: -1 = viewer's left, +1 = viewer's right
+      const angle = side < 0 ? dog.lLegAngle.val : dog.rLegAngle.val;
+      const hx = side * 30;
+      const hy = hipY + 4;
+
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(angle);
+
+      // Golden-tan plush thigh/leg
+      ctx.fillStyle = dogFurPattern || '#b98449';
+      ctx.beginPath();
+      ctx.ellipse(side * 6, 18, 20, 27, side * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6c441d';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Oval brown suede foot pad angled outward
+      ctx.save();
+      ctx.translate(side * 24, 36);
+      ctx.rotate(side * 0.55);
+      ctx.fillStyle = '#7c5230';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#4f3119';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Suede stitch seam
+      ctx.strokeStyle = 'rgba(255, 232, 205, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12.5, 20, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+
+      dog.hitboxes[side < 0 ? 'lLeg' : 'rLeg'] = {
+        x: hx + side * 16,
+        y: hy + 24,
+        r: 28
+      };
+    };
+
+    drawHindLeg(-1);
+    drawHindLeg(1);
+
+    // 3. Sitting golden-tan torso + white fluffy chest bib + crinkled pastel pink neck bow
+    const torsoPoly = [
+      { x: 0, y: neckY - 4 },
+      { x: 34, y: shoulderY },
+      { x: 44, y: hipY + 10 },
+      { x: 0, y: hipY + 24 },
+      { x: -44, y: hipY + 10 },
+      { x: -34, y: shoulderY }
+    ];
+
+    ctx.fillStyle = dogFurPattern || '#b98449';
+    ctx.beginPath();
+    ctx.moveTo(0, neckY - 4);
+    ctx.quadraticCurveTo(32, neckY + 4, 38, shoulderY + 12);
+    ctx.quadraticCurveTo(48, hipY + 12, 34, hipY + 22);
+    ctx.quadraticCurveTo(0, hipY + 28, -34, hipY + 22);
+    ctx.quadraticCurveTo(-48, hipY + 12, -38, shoulderY + 12);
+    ctx.quadraticCurveTo(-32, neckY + 4, 0, neckY - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#6c441d';
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+
+    drawFurTufts(torsoPoly, '#c89255', '#764b21', 5.5, 12);
+
+    // Fluffy white chest fur patch
+    ctx.fillStyle = whiteFurPattern || '#ece5dd';
+    ctx.beginPath();
+    ctx.ellipse(0, shoulderY + 34, 19, 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#a89c8e';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Crinkled pastel pink satin neck bow
+    ctx.save();
+    ctx.translate(0, neckY + 8);
+    ctx.rotate(dog.bowWiggle.val);
+
+    const drawRibbonLoop = (side) => {
+      ctx.save();
+      ctx.scale(side, 1);
+      // Tail ribbon hanging down
+      ctx.fillStyle = '#e7b5c3';
+      ctx.beginPath();
+      ctx.moveTo(4, 3);
+      ctx.quadraticCurveTo(22, 16, 28, 28);
+      ctx.lineTo(14, 25);
+      ctx.quadraticCurveTo(8, 15, 2, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#b47d8e';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Bow loop
+      ctx.fillStyle = '#f2c6d2';
+      ctx.beginPath();
+      ctx.moveTo(3, 0);
+      ctx.bezierCurveTo(22, -14, 34, -2, 28, 8);
+      ctx.bezierCurveTo(20, 14, 8, 6, 3, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crinkle folds
+      ctx.strokeStyle = 'rgba(150, 96, 114, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(10, -2);
+      ctx.quadraticCurveTo(18, 2, 23, 5);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawRibbonLoop(-1);
+    drawRibbonLoop(1);
+
+    // Center knot
+    ctx.fillStyle = '#df9fb2';
+    ctx.beginPath();
+    ctx.roundRect(-6, -5, 12, 11, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#b47d8e';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
+
+    dog.hitboxes.torso = { x: 0, y: (shoulderY + hipY) * 0.5 + 8, r: 42 };
+
+    // 4. Front sitting legs / paws
+    const drawFrontLeg = (side) => {
+      const angle = side < 0 ? dog.lArmAngle.val : dog.rArmAngle.val;
+      const fx = side * 19;
+      const fy = shoulderY + 20;
+
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(angle * 0.45);
+
+      ctx.fillStyle = dogFurPattern || '#b98449';
+      ctx.beginPath();
+      ctx.roundRect(-12, 0, 24, 62, 11);
+      ctx.fill();
+      ctx.strokeStyle = '#6c441d';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+
+      // Paw toe lines
+      ctx.strokeStyle = '#6c441d';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-4, 52);
+      ctx.lineTo(-4, 61);
+      ctx.moveTo(4, 52);
+      ctx.lineTo(4, 61);
+      ctx.stroke();
+
+      ctx.restore();
+      dog.hitboxes[side < 0 ? 'lArm' : 'rArm'] = { x: fx, y: fy + 32, r: 22 };
+    };
+
+    drawFrontLeg(-1);
+    drawFrontLeg(1);
+
+    // 5. Head, fluffy white bunny-ear headband, floppy brown hound ears, eye patch & muzzle
+    ctx.save();
+    ctx.translate(0, headCenterY);
+    ctx.rotate(dog.headTilt.val);
+
+    // Floppy brown hound ears on left & right sides
+    const drawFloppyEar = (side) => {
+      const earAng = side < 0 ? dog.lEarAngle.val : dog.rEarAngle.val;
+      ctx.save();
+      ctx.translate(side * 44, -6);
+      ctx.rotate(earAng);
+
+      ctx.fillStyle = '#6a4120';
+      ctx.beginPath();
+      ctx.moveTo(-10, -4);
+      ctx.bezierCurveTo(side * 24, -4, side * 34, 46, side * 16, 76);
+      ctx.bezierCurveTo(side * 2, 84, side * -6, 56, side * -4, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#422610';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+
+      // Fur tufts on ear
+      ctx.strokeStyle = '#533116';
+      ctx.lineWidth = 1.3;
+      for (let ey = 16; ey <= 62; ey += 15) {
+        ctx.beginPath();
+        ctx.moveTo(side * 16, ey);
+        ctx.lineTo(side * 22, ey + 4);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      dog.hitboxes[side < 0 ? 'lEar' : 'rEar'] = {
+        x: side * 52,
+        y: headCenterY + 34,
+        r: 28
+      };
+    };
+
+    drawFloppyEar(-1);
+    drawFloppyEar(1);
+
+    // Dog head base
+    ctx.fillStyle = dogFurPattern || '#b98449';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 46, 44, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6c441d';
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+
+    const dogHeadPoly = [
+      { x: 0, y: -44 },
+      { x: 32, y: -30 },
+      { x: 46, y: 0 },
+      { x: 34, y: 32 },
+      { x: 0, y: 44 },
+      { x: -34, y: 32 },
+      { x: -46, y: 0 },
+      { x: -32, y: -30 }
+    ];
+    drawFurTufts(dogHeadPoly, '#c99357', '#744920', 6, 11);
+
+    // Fluffy white bunny-ear headband sitting on top of head
+    ctx.save();
+    ctx.translate(0, -39);
+
+    // Headband band
+    ctx.fillStyle = whiteFurPattern || '#ece5dd';
+    ctx.beginPath();
+    ctx.roundRect(-34, -4, 68, 12, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#a89c8e';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Two fluffy white & pale-pink bunny ears
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 12, -4);
+      ctx.rotate(side * (0.18 + dog.bunnyEarSpread.val));
+
+      // Fluffy white outer ear
+      ctx.fillStyle = whiteFurPattern || '#efe8e0';
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 12, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#aaa094';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Soft pink inner ear
+      ctx.fillStyle = '#e7b5c3';
+      ctx.beginPath();
+      ctx.ellipse(0, -17, 6.5, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+    dog.hitboxes.bunnyEars = { x: 0, y: headCenterY - 62, r: 30 };
+
+    // Dark brown eye patch around viewer's right eye (dog's left eye)
+    ctx.save();
+    ctx.fillStyle = 'rgba(84, 50, 26, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(15, -6, 16, 18, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Amber-rimmed safety eyes with pointer tracking
+    const dogEyeY = -6;
+    const dogEyeSpacing = 15;
+    for (const side of [-1, 1]) {
+      const ex = side * dogEyeSpacing;
+      const look = computeEyeOffset(dx + ex * Math.cos(dog.bodyTilt.val + dog.headTilt.val), dy + headCenterY + dogEyeY, 2.8);
+
+      ctx.save();
+      ctx.translate(ex, dogEyeY);
+
+      if (dog.blinkAmount > 0.72) {
+        ctx.strokeStyle = '#3b2312';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.stroke();
+      } else {
+        // Warm amber/brown iris ring
+        ctx.fillStyle = '#9c6831';
+        ctx.beginPath();
+        ctx.arc(0, 0, 7.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glossy black pupil
+        ctx.fillStyle = '#140d09';
+        ctx.beginPath();
+        ctx.arc(look.x, look.y, 5.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp catchlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.beginPath();
+        ctx.arc(look.x - 2.2, look.y - 2.2, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // White muzzle + stitched brown nose + stitched U-smile
+    const muzzleGrad = ctx.createRadialGradient(0, 12, 4, 0, 15, 28);
+    muzzleGrad.addColorStop(0, '#faf6f0');
+    muzzleGrad.addColorStop(0.8, '#ece4d8');
+    muzzleGrad.addColorStop(1, '#d7cbb9');
+
+    ctx.fillStyle = muzzleGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 15, 26, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 92, 66, 0.35)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Brown plush nose
+    ctx.fillStyle = '#7c4e2b';
+    ctx.beginPath();
+    ctx.ellipse(0, 8.5, 10.5, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#4e2f17';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Nose highlight
+    ctx.fillStyle = 'rgba(255, 240, 224, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-3, 6.5, 3.5, 1.8, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stitched U-smile
+    ctx.strokeStyle = '#5c3920';
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 16);
+    ctx.lineTo(0, 22);
+    ctx.moveTo(-14, 19);
+    ctx.quadraticCurveTo(-7, 27, 0, 22);
+    ctx.quadraticCurveTo(7, 27, 14, 19);
+    ctx.stroke();
+
+    ctx.restore(); // end dog head
+    dog.hitboxes.head = { x: 0, y: headCenterY, r: 46 };
+
+    ctx.restore(); // end dog
+  }
+
+  function drawTreatsAndSparkles() {
+    ctx.save();
+    ctx.translate(viewW * 0.5, floorY);
+    ctx.scale(scale, scale);
+
+    // Draw tossed bananas & dog biscuits
+    for (const t of treats) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.rotate(t.rot);
+      ctx.globalAlpha = Math.min(1, t.life);
+
+      if (t.kind === 'banana') {
+        ctx.fillStyle = '#f6d34a';
+        ctx.strokeStyle = '#9c7814';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-14, -6);
+        ctx.quadraticCurveTo(0, 14, 16, -4);
+        ctx.quadraticCurveTo(2, 4, -14, -6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Stem tip
+        ctx.fillStyle = '#5b4214';
+        ctx.beginPath();
+        ctx.arc(16, -4, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Dog bone biscuit
+        ctx.fillStyle = '#e7c697';
+        ctx.strokeStyle = '#8b6338';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-10, -4, 20, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+        for (const bx of [-10, 10]) {
+          for (const by of [-4, 4]) {
+            ctx.beginPath();
+            ctx.arc(bx, by, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // Draw sparkles / hearts
+    for (const sp of sparkles) {
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.scale(sp.s, sp.s);
+      ctx.globalAlpha = Math.max(0, sp.alpha);
+
+      if (sp.heart) {
+        ctx.fillStyle = '#e06c88';
+        ctx.beginPath();
+        ctx.moveTo(0, 4);
+        ctx.bezierCurveTo(-8, -3, -12, -11, -5, -13);
+        ctx.bezierCurveTo(-1, -14, 0, -10, 0, -9);
+        ctx.bezierCurveTo(0, -10, 1, -14, 5, -13);
+        ctx.bezierCurveTo(12, -11, 8, -3, 0, 4);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#f5b82e';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? 8 : 3.2;
+          const a = (i * Math.PI) / 4;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function spawnSparkles(x, y, count = 6, heart = false) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 45 + Math.random() * 65;
+      sparkles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 35,
+        s: 0.65 + Math.random() * 0.55,
+        alpha: 1,
+        life: 0.75 + Math.random() * 0.35,
+        heart
+      });
+    }
+  }
+
+  function triggerWaveAndWag() {
+    actionBoost.wave = 2.4;
+    actionBoost.wag = 2.6;
+    monkey.happyTimer = 1.4;
+    dog.happyTimer = 1.4;
+    monkey.headTilt.vel += 2.5;
+    dog.headTilt.vel -= 2.5;
+    spawnSparkles(monkey.x.val, -280, 5, false);
+    spawnSparkles(dog.x.val, -250, 5, false);
+    showToast('Monkey waves & puppy wags!');
+  }
+
+  function triggerHappyHop() {
+    if (monkey.yOffset.val > -8) {
+      monkey.vy = -490;
+      monkey.squash.val = 0.82;
+    }
+    setTimeout(() => {
+      if (dog.yOffset.val > -8) {
+        dog.vy = -520;
+        dog.squash.val = 0.82;
+      }
+    }, 110);
+    actionBoost.wag = 2.0;
+    monkey.happyTimer = 1.2;
+    dog.happyTimer = 1.2;
+    showToast('Boing! Happy hop!');
+  }
+
+  function triggerBuddyHug() {
+    hugTimer = 2.2;
+    monkey.x.target = -42;
+    dog.x.target = 42;
+    monkey.lArmAngle.target = 1.25;
+    monkey.rArmAngle.target = -1.25;
+    dog.lArmAngle.target = 1.15;
+    dog.rArmAngle.target = -1.15;
+    monkey.headTilt.target = 0.16;
+    dog.headTilt.target = -0.16;
+    monkey.happyTimer = 2.2;
+    dog.happyTimer = 2.2;
+    spawnSparkles(0, -210, 9, true);
+    showToast('Best plushie buddies hug!');
+  }
+
+  function triggerTossTreats() {
+    for (let i = 0; i < 4; i++) {
+      const isBanana = i % 2 === 0;
+      treats.push({
+        kind: isBanana ? 'banana' : 'bone',
+        x: (Math.random() - 0.5) * 180,
+        y: -430 - i * 32,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -40 + Math.random() * 40,
+        rot: (Math.random() - 0.5) * 1.5,
+        vRot: (Math.random() - 0.5) * 7,
+        life: 2.8
+      });
+    }
+    actionBoost.wag = 2.4;
+    monkey.happyTimer = 1.5;
+    dog.happyTimer = 1.5;
+    showToast('Tossing bananas & dog treats!');
+  }
+
+  function toggleRagdoll() {
+    ragdollMode = !ragdollMode;
+    btnRagdoll.classList.toggle('active', ragdollMode);
+    if (ragdollMode) {
+      monkey.lArmAngle.d = 4.2;
+      monkey.rArmAngle.d = 4.2;
+      monkey.lLegAngle.d = 4.5;
+      monkey.rLegAngle.d = 4.5;
+      monkey.tailAngle.d = 3.2;
+      monkey.headTilt.d = 4.0;
+      dog.lEarAngle.d = 3.4;
+      dog.rEarAngle.d = 3.4;
+      dog.headTilt.d = 4.0;
+      showToast('Ragdoll Hold ON — drag them around!');
+    } else {
+      monkey.lArmAngle.d = 11;
+      monkey.rArmAngle.d = 11;
+      monkey.lLegAngle.d = 12;
+      monkey.rLegAngle.d = 12;
+      monkey.tailAngle.d = 9;
+      monkey.headTilt.d = 12;
+      dog.lEarAngle.d = 8.5;
+      dog.rEarAngle.d = 8.5;
+      dog.headTilt.d = 12;
+      showToast('Ragdoll Hold OFF');
+    }
+  }
+
+  function resetPose() {
+    ragdollMode = false;
+    hugTimer = 0;
+    actionBoost.wave = 0;
+    actionBoost.wag = 0;
+    btnRagdoll.classList.remove('active');
+
+    monkey.x.target = monkey.baseX;
+    monkey.yOffset.target = 0;
+    monkey.vy = 0;
+    monkey.bodyTilt.target = 0;
+    monkey.headTilt.target = 0;
+    monkey.headBob.target = 0;
+    monkey.lArmAngle.target = 0.32;
+    monkey.rArmAngle.target = -0.26;
+    monkey.lLegAngle.target = 0.24;
+    monkey.rLegAngle.target = -0.22;
+    monkey.tailAngle.target = 0.03;
+    monkey.squash.target = 1;
+
+    monkey.lArmAngle.d = 11;
+    monkey.rArmAngle.d = 11;
+    monkey.lLegAngle.d = 12;
+    monkey.rLegAngle.d = 12;
+    monkey.tailAngle.d = 9;
+    monkey.headTilt.d = 12;
+
+    dog.x.target = dog.baseX;
+    dog.yOffset.target = 0;
+    dog.vy = 0;
+    dog.bodyTilt.target = 0;
+    dog.headTilt.target = 0;
+    dog.headBob.target = 0;
+    dog.lEarAngle.target = 0.18;
+    dog.rEarAngle.target = -0.2;
+    dog.bunnyEarSpread.target = 0;
+    dog.bowWiggle.target = 0;
+    dog.lArmAngle.target = 0.22;
+    dog.rArmAngle.target = -0.22;
+    dog.lLegAngle.target = 0.34;
+    dog.rLegAngle.target = -0.34;
+    dog.tailAngle.target = 0;
+    dog.squash.target = 1;
+
+    dog.lEarAngle.d = 8.5;
+    dog.rEarAngle.d = 8.5;
+    dog.headTilt.d = 12;
+
+    treats.length = 0;
+    sparkles.length = 0;
+    showToast('Pose reset');
+  }
+
+  // Hit-testing in logical character space
+  function hitTestCharacter(charObj, lx, ly) {
+    const cx = charObj.x.val;
+    const cy = charObj.yOffset.val;
+    const relX = lx - cx;
+    const relY = ly - cy;
+
+    // Check specific parts first
+    const priorityOrder = ['head', 'bunnyEars', 'lEar', 'rEar', 'lArm', 'rArm', 'lLeg', 'rLeg', 'tail', 'torso'];
+    for (const part of priorityOrder) {
+      const hb = charObj.hitboxes[part];
+      if (!hb) continue;
+      const dist = Math.hypot(relX - hb.x, relY - hb.y);
+      if (dist <= hb.r * 1.15) {
+        return part;
+      }
+    }
+    return null;
+  }
+
+  function handlePartTap(owner, part) {
+    if (owner === 'monkey') {
+      monkey.happyTimer = 1.2;
+      if (part === 'head') {
+        monkey.headTilt.vel += (Math.random() > 0.5 ? 1 : -1) * 5.5;
+        spawnSparkles(monkey.x.val, monkey.yOffset.val - 290, 5, false);
+        showToast('Monkey does a cheeky head tilt!');
+      } else if (part === 'lArm' || part === 'rArm') {
+        actionBoost.wave = 1.6;
+        spawnSparkles(monkey.x.val, monkey.yOffset.val - 220, 4, false);
+        showToast('High-five from Monkey!');
+      } else if (part === 'tail') {
+        monkey.tailAngle.vel += (Math.random() > 0.5 ? 1 : -1) * 8;
+        showToast('Boing! Monkey tail swish!');
+      } else {
+        if (monkey.yOffset.val > -8) {
+          monkey.vy = -340;
+          monkey.squash.val = 0.86;
+        }
+      }
+    } else {
+      dog.happyTimer = 1.2;
+      if (part === 'bunnyEars') {
+        dog.bunnyEarSpread.vel += 5.2;
+        spawnSparkles(dog.x.val, dog.yOffset.val - 295, 5, true);
+        showToast('Bunny ear wiggle!');
+      } else if (part === 'lEar' || part === 'rEar') {
+        dog.lEarAngle.vel += 5.5;
+        dog.rEarAngle.vel -= 5.5;
+        showToast('Floppy hound ears!');
+      } else if (part === 'head') {
+        dog.headTilt.vel += (Math.random() > 0.5 ? 1 : -1) * 5.2;
+        spawnSparkles(dog.x.val, dog.yOffset.val - 255, 5, true);
+        showToast('Puppy gives a sweet head tilt!');
+      } else {
+        actionBoost.wag = 1.8;
+        if (dog.yOffset.val > -8) {
+          dog.vy = -330;
+          dog.squash.val = 0.86;
+        }
+      }
+    }
+  }
+
+  // Pointer event listeners
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    pointer.x = px;
+    pointer.y = py;
+    pointer.prevX = px;
+    pointer.prevY = py;
+    pointer.active = true;
+    pointer.down = true;
+
+    const lp = toLogical(px, py);
+    const dogPart = hitTestCharacter(dog, lp.x, lp.y);
+    const monkeyPart = hitTestCharacter(monkey, lp.x, lp.y);
+
+    // Prefer whichever is closer to pointer if both overlap
+    let chosen = null;
+    if (monkeyPart && dogPart) {
+      const mDist = Math.hypot(lp.x - monkey.x.val, lp.y - (monkey.yOffset.val - 160));
+      const dDist = Math.hypot(lp.x - dog.x.val, lp.y - (dog.yOffset.val - 150));
+      chosen = mDist < dDist ? { owner: 'monkey', part: monkeyPart } : { owner: 'dog', part: dogPart };
+    } else if (monkeyPart) {
+      chosen = { owner: 'monkey', part: monkeyPart };
+    } else if (dogPart) {
+      chosen = { owner: 'dog', part: dogPart };
+    }
+
+    if (chosen) {
+      hugTimer = 0;
+      const charObj = chosen.owner === 'monkey' ? monkey : dog;
+      dragTarget = {
+        owner: chosen.owner,
+        part: chosen.part,
+        startX: lp.x,
+        startY: lp.y,
+        offsetX: charObj.x.val - lp.x,
+        offsetY: charObj.yOffset.val - lp.y,
+        moved: false
+      };
+      canvas.classList.add('dragging');
+    } else {
+      // Tap empty space to toss a treat or sparkle
+      treats.push({
+        kind: Math.random() > 0.5 ? 'banana' : 'bone',
+        x: lp.x,
+        y: Math.min(-180, lp.y - 40),
+        vx: (Math.random() - 0.5) * 90,
+        vy: -20,
+        rot: (Math.random() - 0.5) * 1.2,
+        vRot: (Math.random() - 0.5) * 6,
+        life: 2.5
+      });
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    pointer.vx = (px - pointer.x) * 30;
+    pointer.vy = (py - pointer.y) * 30;
+    pointer.prevX = pointer.x;
+    pointer.prevY = pointer.y;
+    pointer.x = px;
+    pointer.y = py;
+    pointer.active = true;
+
+    if (!dragTarget) return;
+    const lp = toLogical(px, py);
+    if (Math.hypot(lp.x - dragTarget.startX, lp.y - dragTarget.startY) > 7) {
+      dragTarget.moved = true;
+    }
+
+    const charObj = dragTarget.owner === 'monkey' ? monkey : dog;
+    const relX = lp.x - charObj.x.val;
+    const relY = lp.y - charObj.yOffset.val;
+
+    if (dragTarget.part === 'torso' || ragdollMode) {
+      const maxX = (viewW * 0.44) / scale;
+      const nextX = Math.max(-maxX, Math.min(maxX, lp.x + dragTarget.offsetX));
+      const nextY = Math.min(0, Math.max(-340, lp.y + dragTarget.offsetY));
+      charObj.x.target = nextX;
+      charObj.yOffset.target = nextY;
+      charObj.vy = 0;
+      charObj.bodyTilt.target = Math.max(-0.45, Math.min(0.45, (lp.x - charObj.x.val) * 0.004));
+    } else if (dragTarget.part === 'head') {
+      charObj.headTilt.target = Math.max(-0.65, Math.min(0.65, relX * 0.012));
+      charObj.headBob.target = Math.max(-14, Math.min(14, (relY + 250) * 0.15));
+    } else if (dragTarget.part === 'lArm' && dragTarget.owner === 'monkey') {
+      const ang = Math.atan2(relY - (-186), -(relX - (-42)));
+      monkey.lArmAngle.target = Math.max(-1.8, Math.min(2.2, ang));
+    } else if (dragTarget.part === 'rArm' && dragTarget.owner === 'monkey') {
+      const ang = Math.atan2(relY - (-186), relX - 42);
+      monkey.rArmAngle.target = Math.max(-2.2, Math.min(1.8, -ang));
+    } else if (dragTarget.part === 'tail' && dragTarget.owner === 'monkey') {
+      monkey.tailAngle.target = Math.max(-0.85, Math.min(0.85, relX * 0.018));
+    } else if (dragTarget.part === 'lLeg' && dragTarget.owner === 'monkey') {
+      monkey.lLegAngle.target = Math.max(-0.5, Math.min(1.1, relX * 0.015));
+    } else if (dragTarget.part === 'rLeg' && dragTarget.owner === 'monkey') {
+      monkey.rLegAngle.target = Math.max(-1.1, Math.min(0.5, relX * 0.015));
+    } else if (dragTarget.owner === 'dog') {
+      if (dragTarget.part === 'lEar') {
+        dog.lEarAngle.target = Math.max(-0.7, Math.min(1.1, relX * 0.016));
+      } else if (dragTarget.part === 'rEar') {
+        dog.rEarAngle.target = Math.max(-1.1, Math.min(0.7, relX * 0.016));
+      } else if (dragTarget.part === 'bunnyEars') {
+        dog.bunnyEarSpread.target = Math.max(-0.35, Math.min(0.65, Math.abs(relX) * 0.012));
+      } else {
+        dog.headTilt.target = Math.max(-0.55, Math.min(0.55, relX * 0.01));
+      }
+    }
+  });
+
+  function finishPointer() {
+    pointer.down = false;
+    canvas.classList.remove('dragging');
+    if (dragTarget) {
+      if (!dragTarget.moved) {
+        handlePartTap(dragTarget.owner, dragTarget.part);
+      } else {
+        const charObj = dragTarget.owner === 'monkey' ? monkey : dog;
+        charObj.bodyTilt.vel += (pointer.vx / (scale || 1)) * 0.0012;
+        if (charObj.yOffset.val < -6) {
+          charObj.vy = Math.min(charObj.vy, (pointer.vy / (scale || 1)) * 0.25);
+        }
+      }
+      dragTarget = null;
+    }
+  }
+
+  window.addEventListener('pointerup', finishPointer);
+  window.addEventListener('pointercancel', finishPointer);
+
+  // Control buttons
+  btnWaveWag.addEventListener('click', triggerWaveAndWag);
+  btnHop.addEventListener('click', triggerHappyHop);
+  btnHug.addEventListener('click', triggerBuddyHug);
+  btnTreats.addEventListener('click', triggerTossTreats);
+  btnRagdoll.addEventListener('click', toggleRagdoll);
+  btnReset.addEventListener('click', resetPose);
+
+  // Main animation loop
+  let lastTime = performance.now();
+  function tick(now) {
+    const rawDt = (now - lastTime) / 1000;
+    lastTime = now;
+    const dt = Math.min(0.033, Math.max(0.001, rawDt));
+    const tSec = now / 1000;
+
+    // Decay action timers
+    if (actionBoost.wave > 0) actionBoost.wave = Math.max(0, actionBoost.wave - dt);
+    if (actionBoost.wag > 0) actionBoost.wag = Math.max(0, actionBoost.wag - dt);
+    if (monkey.happyTimer > 0) monkey.happyTimer = Math.max(0, monkey.happyTimer - dt);
+    if (dog.happyTimer > 0) dog.happyTimer = Math.max(0, dog.happyTimer - dt);
+
+    if (hugTimer > 0) {
+      hugTimer = Math.max(0, hugTimer - dt);
+      if (hugTimer === 0 && !ragdollMode) {
+        monkey.x.target = monkey.baseX;
+        dog.x.target = dog.baseX;
+        monkey.lArmAngle.target = 0.32;
+        monkey.rArmAngle.target = -0.26;
+        dog.lArmAngle.target = 0.22;
+        dog.rArmAngle.target = -0.22;
+        monkey.headTilt.target = 0;
+        dog.headTilt.target = 0;
+      }
+    }
+
+    // Blinking
+    for (const c of [monkey, dog]) {
+      c.blinkTimer -= dt;
+      if (c.blinkTimer <= 0) {
+        c.blinkAmount = Math.min(1, c.blinkAmount + dt * 11);
+        if (c.blinkAmount >= 1) {
+          c.blinkTimer = 2.2 + Math.random() * 2.8;
+        }
+      } else {
+        c.blinkAmount = Math.max(0, c.blinkAmount - dt * 9);
+      }
+    }
+
+    // Gentle idle & wave/wag targets when not dragging
+    const isDraggingMonkey = dragTarget && dragTarget.owner === 'monkey';
+    const isDraggingDog = dragTarget && dragTarget.owner === 'dog';
+
+    if (!isDraggingMonkey && hugTimer <= 0) {
+      if (!ragdollMode) {
+        monkey.x.target = monkey.baseX;
+      }
+      const breathe = Math.sin(tSec * 2.4) * 0.035;
+      monkey.bodyTilt.target = breathe;
+      monkey.headBob.target = Math.sin(tSec * 2.4 + 0.6) * 2.5;
+
+      if (actionBoost.wave > 0) {
+        monkey.lArmAngle.target = 1.65 + Math.sin(tSec * 16) * 0.55;
+        monkey.headTilt.target = Math.sin(tSec * 8) * 0.14;
+      } else if (!ragdollMode) {
+        monkey.lArmAngle.target = 0.32 + Math.sin(tSec * 2.1) * 0.08;
+        monkey.rArmAngle.target = -0.26 - Math.sin(tSec * 2.1 + 0.8) * 0.08;
+        monkey.headTilt.target = Math.sin(tSec * 1.4) * 0.05;
+      }
+      if (!ragdollMode) {
+        monkey.tailAngle.target = 0.03 + Math.sin(tSec * 2.6) * 0.06;
+        monkey.lLegAngle.target = 0.24 + Math.sin(tSec * 2.0) * 0.03;
+        monkey.rLegAngle.target = -0.22 - Math.sin(tSec * 2.0) * 0.03;
+      }
+    }
+
+    if (!isDraggingDog && hugTimer <= 0) {
+      if (!ragdollMode) {
+        dog.x.target = dog.baseX;
+      }
+      const dogBreathe = Math.sin(tSec * 2.6 + 0.5) * 0.03;
+      dog.bodyTilt.target = dogBreathe;
+      dog.headBob.target = Math.cos(tSec * 2.5) * 2.2;
+
+      if (!ragdollMode) {
+        const wagFreq = actionBoost.wag > 0 ? 22 : 6.5;
+        const wagAmp = actionBoost.wag > 0 ? 0.55 : 0.16;
+        dog.tailAngle.target = Math.sin(tSec * wagFreq) * wagAmp;
+        dog.lEarAngle.target = 0.18 + Math.sin(tSec * 2.2) * 0.06;
+        dog.rEarAngle.target = -0.2 - Math.sin(tSec * 2.2 + 0.5) * 0.06;
+        dog.bunnyEarSpread.target = actionBoost.wag > 0 ? 0.14 + Math.sin(tSec * 14) * 0.08 : 0.02 * Math.sin(tSec * 2);
+        dog.bowWiggle.target = Math.sin(tSec * 3.2) * 0.06;
+        dog.headTilt.target = Math.cos(tSec * 1.5) * 0.05;
+      }
+    }
+
+    // Vertical gravity & bounce physics for both plushies
+    for (const [owner, charObj] of [['monkey', monkey], ['dog', dog]]) {
+      const beingDraggedTorso = dragTarget && dragTarget.owner === owner && (dragTarget.part === 'torso' || ragdollMode);
+      if (!beingDraggedTorso) {
+        if (charObj.yOffset.val < 0 || charObj.vy < 0 || ragdollMode) {
+          charObj.vy += 1280 * dt;
+          charObj.yOffset.val += charObj.vy * dt;
+          if (charObj.yOffset.val >= 0) {
+            charObj.yOffset.val = 0;
+            if (Math.abs(charObj.vy) > 95) {
+              charObj.squash.val = Math.min(1.24, 1 + Math.abs(charObj.vy) * 0.00042);
+              charObj.vy = ragdollMode && Math.abs(charObj.vy) > 180 ? -charObj.vy * 0.35 : 0;
+            } else {
+              charObj.vy = 0;
+            }
+          }
+        }
+        charObj.yOffset.target = 0;
+      }
+
+      stepSpring(charObj.x, dt);
+      if (!beingDraggedTorso && charObj.yOffset.val === 0 && charObj.vy === 0) {
+        stepSpring(charObj.yOffset, dt);
+      }
+      stepSpring(charObj.bodyTilt, dt);
+      stepSpring(charObj.headTilt, dt);
+      stepSpring(charObj.headBob, dt);
+      stepSpring(charObj.squash, dt);
+    }
+
+    // Step limb & accessory springs
+    for (const k of ['lArmAngle', 'rArmAngle', 'lLegAngle', 'rLegAngle', 'tailAngle']) {
+      stepSpring(monkey[k], dt);
+    }
+    for (const k of ['lEarAngle', 'rEarAngle', 'bunnyEarSpread', 'bowWiggle', 'lArmAngle', 'rArmAngle', 'lLegAngle', 'rLegAngle', 'tailAngle']) {
+      stepSpring(dog[k], dt);
+    }
+
+    // Update treats
+    for (let i = treats.length - 1; i >= 0; i--) {
+      const tr = treats[i];
+      tr.vy += 680 * dt;
+      tr.x += tr.vx * dt;
+      tr.y += tr.vy * dt;
+      tr.rot += tr.vRot * dt;
+      if (tr.y > -12) {
+        tr.y = -12;
+        tr.vy = -Math.abs(tr.vy) * 0.42;
+        tr.vx *= 0.78;
+      }
+      tr.life -= dt;
+      if (tr.life <= 0) treats.splice(i, 1);
+    }
+
+    // Update sparkles
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const sp = sparkles[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 90 * dt;
+      sp.alpha -= dt / sp.life;
+      if (sp.alpha <= 0) sparkles.splice(i, 1);
+    }
+
+    // Render frame
+    ctx.clearRect(0, 0, viewW, viewH);
+    drawBackgroundProps();
+    drawPlushMonkey(tSec);
+    drawPlushDog(tSec);
+    drawTreatsAndSparkles();
+
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('resize', resize);
+  initPatterns();
+  resize();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
